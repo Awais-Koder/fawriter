@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Build output (rebuilt with `npm run build`)
+dist/
+
+# Secrets and local config — NEVER commit
+.env
+.env.*
+!.env.example
+
+# OS / tool files
+.DS_Store
+Thumbs.db
+.freebuff/
+*.log
+
+# Local feedback records (personal session data)
+feedback/*.json
