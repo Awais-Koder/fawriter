@@ -11,6 +11,17 @@ export function createMiscRoutes({ __dirname, port }) {
 
   router.get('/health', (_req, res) => res.json({ ok: true, port }))
 
+  // Reveal a file or folder in the OS file manager (macOS: open -R)
+  router.post('/reveal', (req, res) => {
+    const { path: targetPath } = req.body
+    if (!targetPath || typeof targetPath !== 'string') {
+      return res.status(400).json({ error: 'path is required' })
+    }
+    const child = spawn('open', ['-R', targetPath], { detached: true, stdio: 'ignore' })
+    child.unref()
+    res.json({ ok: true })
+  })
+
   // Save feedback JSON; spawn triage for urgent items
   router.post('/feedback', (req, res) => {
     const { urgency, comment, app: appName, url, selectedText, pickedElement, appContext } = req.body

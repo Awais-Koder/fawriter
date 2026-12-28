@@ -1,9 +1,13 @@
+import { createServer } from 'http'
 import { resolve, dirname } from 'path'
 import { existsSync } from 'fs'
 import { fileURLToPath } from 'url'
 import dotenv from 'dotenv'
 import express from 'express'
 import cors from 'cors'
+import { WebSocketServer } from 'ws'
+import { createLiveSync } from './lib/live-sync.js'
+import { createDocumentRoutes } from './routes/documents.js'
 import { createChatRoutes } from './routes/chat.js'
 import { createMiscRoutes } from './routes/misc.js'
 
@@ -20,16 +24,21 @@ app.use(cors())
 app.use(express.json({ limit: '10mb' }))
 app.use(express.static(resolve(__dirname, '../dist')))
 
-// Only AI chat and basic status routes. There are NO routes that read, list,
-// search or write files on the server: files are opened and saved in the
-// browser from a folder the user picks on their own computer.
+const server = createServer(app)
+const wss = new WebSocketServer({ server, path: '/ws' })
+
+function broadcast(message) {
+  const data = JSON.stringify(message)
+  for (const wsClient of wss.clients) {
+    if (wsClient.readyState === 1 /* OPEN */) wsClient.send(data)
+  }
+}
+
+const liveSync = createLiveSync({ broadcast })
+
+app.use('/api', createDocumentRoutes(liveSync))
 app.use('/api', createChatRoutes())
 app.use('/api', createMiscRoutes({ __dirname, port: PORT }))
-
-// Unknown API paths always return JSON 404 (never the SPA page).
-app.use('/api', (_req, res) => {
-  res.status(404).json({ error: 'Not found' })
-})
 
 // SPA fallback for production
 app.get('*', (_req, res) => {
@@ -41,6 +50,9 @@ app.get('*', (_req, res) => {
   }
 })
 
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   console.log(`My Editor running at http://localhost:${PORT}`)
+  if (process.env.DATA_FILE) {
+    console.log(`Default file: ${process.env.DATA_FILE}`)
+  }
 })
