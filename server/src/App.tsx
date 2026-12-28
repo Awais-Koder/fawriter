@@ -18,6 +18,7 @@ import { addToRecents } from './utils/recents'
 import StatusBar from '@shared/components/StatusBar'
 import ChatWidget from '@shared/components/ChatWidget'
 import ExportDialog from './components/ExportDialog'
+import LocalWorkspace from './components/LocalWorkspace'
 import { apiUrl } from './utils/api'
 
 // ── Tab types ─────────────────────────────────────────────────────────────────
@@ -91,6 +92,7 @@ export default function App() {
 
   // ── File state (single document at a time) ────────────────────────────────
   const [fileBrowserOpen, setFileBrowserOpen] = useState(false)
+  const [localRoot, setLocalRoot] = useState<FileSystemDirectoryHandle | null>(null)
 
   const { frontmatter, body, kind, format, isLoading, error, save, reload, externalChanged } = useDocument(filePath)
   const [saveStatus, setSaveStatus]       = useState<SaveStatus>('idle')
@@ -267,10 +269,22 @@ export default function App() {
     })
   }, [filePath, isLoading, error, frontmatter.title, frontmatter.modified])
 
+  // ── Local folder workspace (browser folder picker) ────────────────────────
+
+  if (localRoot) {
+    return (
+      <LocalWorkspace
+        rootHandle={localRoot}
+        onChangeRoot={setLocalRoot}
+        onExit={() => setLocalRoot(null)}
+      />
+    )
+  }
+
   // ── No file open — show Landing ───────────────────────────────────────────
 
   if (!filePath) {
-    return <Landing onOpenFile={openFile} />
+    return <Landing onOpenFile={openFile} onOpenLocalFolder={setLocalRoot} />
   }
 
   // ── Loading ───────────────────────────────────────────────────────────────

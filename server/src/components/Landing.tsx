@@ -4,9 +4,11 @@ import StatusBar from '@shared/components/StatusBar'
 import { getRecents, clearRecents } from '../utils/recents'
 import type { RecentFile } from '../utils/recents'
 import { apiUrl } from '../utils/api'
+import { pickLocalFolder, supportsLocalFolders } from '../utils/localFolder'
 
 interface LandingProps {
   onOpenFile: (path: string) => void
+  onOpenLocalFolder: (handle: FileSystemDirectoryHandle) => void
 }
 
 function formatDate(iso: string): string {
@@ -18,13 +20,26 @@ function formatDate(iso: string): string {
   } catch { return '' }
 }
 
-export default function Landing({ onOpenFile }: LandingProps) {
+export default function Landing({ onOpenFile, onOpenLocalFolder }: LandingProps) {
   const [browserOpen, setBrowserOpen] = useState(false)
   const [recents, setRecents] = useState<RecentFile[]>(() => getRecents())
+  const [localError, setLocalError] = useState<string | null>(null)
 
   function handleClearRecents() {
     clearRecents()
     setRecents([])
+  }
+
+  async function handleOpenLocalFolder() {
+    setLocalError(null)
+    try {
+      const handle = await pickLocalFolder()
+      if (handle) onOpenLocalFolder(handle)
+    } catch (e: unknown) {
+      const name = (e as DOMException | undefined)?.name
+      if (name === 'AbortError') return
+      setLocalError(e instanceof Error ? e.message : 'Could not open the folder')
+    }
   }
 
   return (
@@ -39,7 +54,7 @@ export default function Landing({ onOpenFile }: LandingProps) {
       </div>
 
       {/* Primary CTAs */}
-      <div className="flex gap-3 mb-10">
+      <div className="flex flex-wrap justify-center gap-3 mb-4">
         <button
           onClick={() => setBrowserOpen(true)}
           className="flex items-center gap-2 text-body font-medium bg-accent text-white px-5 py-2 rounded-md hover:bg-accent-hover transition-colors duration-micro"
@@ -59,6 +74,31 @@ export default function Landing({ onOpenFile }: LandingProps) {
           </svg>
           New document
         </button>
+      </div>
+
+      {/* Local folder on the user's computer (Chrome / Edge) */}
+      <div className="flex flex-col items-center gap-2 mb-10 max-w-sm text-center">
+        {supportsLocalFolders() ? (
+          <button
+            onClick={handleOpenLocalFolder}
+            className="flex items-center gap-2 text-body font-medium border border-border text-text-primary bg-white px-5 py-2 rounded-md hover:bg-surface-subtle transition-colors duration-micro"
+          >
+            <svg width="14" height="13" viewBox="0 0 15 13" fill="none" aria-hidden="true">
+              <path d="M1 2.5A1.5 1.5 0 0 1 2.5 1h3.086a1 1 0 0 1 .707.293L7.5 2.5h5A1.5 1.5 0 0 1 14 4v6.5A1.5 1.5 0 0 1 12.5 12h-10A1.5 1.5 0 0 1 1 10.5v-8Z" stroke="currentColor" strokeWidth="1.2" fill="none"/>
+            </svg>
+            Open local folder
+          </button>
+        ) : (
+          <p className="text-caption text-text-tertiary">
+            Opening a folder on your computer needs Chrome or Edge. Use the buttons above for files on the server.
+          </p>
+        )}
+        <p className="text-caption text-text-tertiary">
+          Pick a folder on your computer and edit its Markdown or text files. Changes save straight to your computer.
+        </p>
+        {localError && (
+          <p className="text-caption text-status-blocked">{localError}</p>
+        )}
       </div>
 
       {/* Recent files */}
